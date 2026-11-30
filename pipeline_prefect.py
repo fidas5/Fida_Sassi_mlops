@@ -95,6 +95,7 @@ def task_format_code():
         "main.py",
         "pipeline_prefect.py",
         "test_model_pipeline.py",
+        "app.py",
     ]
 
     subprocess.run(
@@ -112,6 +113,7 @@ def task_check_quality():
         "main.py",
         "pipeline_prefect.py",
         "test_model_pipeline.py",
+        "app.py",
     ]
 
     subprocess.run(
@@ -135,6 +137,7 @@ def task_check_security():
         "model_pipeline.py",
         "main.py",
         "pipeline_prefect.py",
+        "app.py",
     ]
 
     subprocess.run(
@@ -185,6 +188,8 @@ def task_install():
         "black",
         "flake8",
         "bandit",
+        "fastapi",
+        "uvicorn",
     ]
 
     missing = []
@@ -213,6 +218,11 @@ def task_clean():
         shutil.rmtree(pytest_cache)
 
     print("Temporary Python cache files cleaned.")
+
+
+# =====================================================
+# 4. TASK : GIT SYNCHRONIZATION
+# =====================================================
 
 
 @task(name="Sync Git Repository")
@@ -252,7 +262,33 @@ def task_sync_git():
 
 
 # =====================================================
-# 4. FLOW : TRAIN
+# 5. TASK : FASTAPI
+# =====================================================
+
+
+@task(name="Start FastAPI Server")
+def task_start_api():
+    print("Starting FastAPI server on port 8000...", flush=True)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--reload",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "8000",
+        ],
+        cwd=Path(__file__).resolve().parent,
+        check=True,
+    )
+
+
+# =====================================================
+# 6. FLOW : TRAIN
 # =====================================================
 
 
@@ -267,7 +303,7 @@ def train_flow():
     # Step 3: Train model
     model = task_train_model(x_train, y_train)
 
-    # Step 4: Save model for later prediction
+    # Step 4: Save model
     task_save_model(model)
 
     print("Training flow completed successfully!")
@@ -276,7 +312,7 @@ def train_flow():
 
 
 # =====================================================
-# 5. FLOW : EVALUATE
+# 7. FLOW : EVALUATE
 # =====================================================
 
 
@@ -300,7 +336,7 @@ def evaluate_flow():
 
 
 # =====================================================
-# 6. FLOW : CODE
+# 8. FLOW : CODE
 # =====================================================
 
 
@@ -322,47 +358,48 @@ def code_flow():
 
 
 # =====================================================
-# 7. FLOW : ALL
+# 9. FLOW : ALL
 # =====================================================
 
 
 @flow(name="all")
 def all_flow():
-    # Step 1: Synchronize Git repository
+    # Step 1: Git synchronization
     print("\n===== GIT SYNCHRONIZATION =====")
     task_sync_git()
-    # Step 1: Code quality pipeline
+
+    # Step 2: Code quality
     print("\n===== CODE QUALITY PIPELINE =====")
     code_flow()
 
-    # Step 2: Load data
+    # Step 3: Load data
     print("\n===== DATA LOADING =====")
     data = task_load_data()
 
-    # Step 3: Prepare data
+    # Step 4: Prepare data
     print("\n===== DATA PREPARATION =====")
     x_train, x_test, y_train, y_test = task_prepare_data(data)
 
-    # Step 4: Train model
+    # Step 5: Train model
     print("\n===== MODEL TRAINING =====")
     model = task_train_model(x_train, y_train)
 
-    # Step 5: Save model
+    # Step 6: Save model
     print("\n===== MODEL SAVING =====")
     task_save_model(model)
 
-    # Step 6: Evaluate model
+    # Step 7: Evaluate model
     print("\n===== MODEL EVALUATION =====")
     accuracy = task_evaluate_model(model, x_test, y_test)
 
-    print("\n===== COMPLETE PIPELINE FINISHED - GITHUB VERSION =====")
+    print("\n===== COMPLETE PIPELINE FINISHED =====")
     print(f"Final Accuracy: {accuracy:.4f}")
 
     return accuracy
 
 
 # =====================================================
-# 8. FLOW : PREDICT
+# 10. FLOW : PREDICT
 # =====================================================
 
 
@@ -378,7 +415,7 @@ def predict_flow():
 
 
 # =====================================================
-# 9. FLOW : INSTALL
+# 11. FLOW : INSTALL
 # =====================================================
 
 
@@ -392,7 +429,7 @@ def install_flow():
 
 
 # =====================================================
-# 10. FLOW : CLEAN
+# 12. FLOW : CLEAN
 # =====================================================
 
 
@@ -406,7 +443,19 @@ def clean_flow():
 
 
 # =====================================================
-# 11. MAIN : CHOOSE A FLOW
+# 13. FLOW : API (ATELIER 4)
+# =====================================================
+
+
+@flow(name="api")
+def api_flow():
+    print("\n===== STARTING FASTAPI =====", flush=True)
+
+    task_start_api()
+
+
+# =====================================================
+# 14. MAIN : CHOOSE A FLOW
 # =====================================================
 
 
@@ -425,6 +474,7 @@ if __name__ == "__main__":
             "predict",
             "install",
             "clean",
+            "api",
         ],
         help="Choose the Prefect flow to execute",
     )
@@ -451,3 +501,6 @@ if __name__ == "__main__":
 
     elif args.flow == "clean":
         clean_flow()
+
+    elif args.flow == "api":
+        api_flow()

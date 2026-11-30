@@ -125,3 +125,25 @@ def predict_data(data_path="Churn_Modelling.csv"):
     print("Predictions saved to predictions.csv")
 
     return results
+
+
+def predict_one(model, features):
+    # Charger le scaler utilisé pendant l'entraînement
+    scaler = joblib.load("scaler.joblib")
+
+    # Récupérer les colonnes dans l'ordre de l'entraînement
+    columns = list(scaler.feature_names_in_)
+
+    # Transformer les caractéristiques en DataFrame
+    data = pd.DataFrame([features], columns=columns)
+
+    # Encoder Gender comme pendant l'entraînement
+    data["Gender"] = data["Gender"].map({"Female": 0, "Male": 1})
+
+    # Appliquer la normalisation
+    data_scaled = scaler.transform(data)
+
+    # Effectuer la prédiction
+    prediction = model.predict(data_scaled)
+
+    return int(prediction[0])
