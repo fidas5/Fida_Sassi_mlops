@@ -15,3 +15,7 @@ __pycache__/
 predictions.csv
 nohup.out
 uvicorn.log
+mlflow.db
+mlruns/
+mlartifacts/
+mlflow.log
